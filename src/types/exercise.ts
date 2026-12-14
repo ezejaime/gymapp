@@ -11,6 +11,7 @@ export type Exercise = {
   full_description: string;
   video_url?: string;
   video_thumbnail_url?: string;
+  image_blob?: Blob;
   category: ExerciseCategory;
   type: ExerciseType;
   sort_order: number;

@@ -8,6 +8,12 @@ import type {
   SetsExerciseConfig,
   TimedExerciseConfig
 } from "../types";
+import type { BackupExerciseImage } from "../types/backup";
+import {
+  deserializeExerciseImage,
+  isBackupExerciseImage,
+  serializeExerciseImage
+} from "../utils/backupImages";
 import { nowIso } from "../utils/dates";
 import { createId } from "../utils/ids";
 import { localDb } from "./localDb";
@@ -66,6 +72,7 @@ export async function exportRoutineToJson(routineId: string) {
         full_description: exercise.full_description || undefined,
         video_url: exercise.video_url || undefined,
         video_thumbnail_url: exercise.video_thumbnail_url || undefined,
+        image: exercise.image_blob ? await serializeExerciseImage(exercise.image_blob) : undefined,
         category: exercise.category,
         type: exercise.type
       };
@@ -259,6 +266,7 @@ export type ImportedExerciseJson = {
   full_description?: string;
   video_url?: string;
   video_thumbnail_url?: string;
+  image?: BackupExerciseImage;
   category: ExerciseCategory;
   type: ExerciseType;
   sets_config?: { sets: number; reps: number; base_weight: number };
@@ -340,6 +348,7 @@ function parseImportedRoutine(value: unknown): ImportedRoutineJson {
           typeof ex.video_thumbnail_url === "string" && ex.video_thumbnail_url
             ? ex.video_thumbnail_url
             : undefined,
+        image: isBackupExerciseImage(ex.image) ? ex.image : undefined,
         category,
         type
       };
@@ -441,6 +450,7 @@ function tryExtractFromBackupFormat(
             exercise.video_thumbnail_url
               ? exercise.video_thumbnail_url
               : undefined,
+          image: isBackupExerciseImage(exercise.image) ? exercise.image : undefined,
           category: exercise.category as ImportedExerciseJson["category"],
           type: exercise.type as ImportedExerciseJson["type"]
         };
@@ -561,6 +571,7 @@ export async function importRoutineFromJson(
             full_description: (ex.full_description ?? "").trim(),
             video_url: ex.video_url?.trim() || undefined,
             video_thumbnail_url: ex.video_thumbnail_url?.trim() || undefined,
+            image_blob: deserializeExerciseImage(ex.image),
             category: ex.category,
             type: ex.type,
             sort_order: index,

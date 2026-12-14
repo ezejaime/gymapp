@@ -1,4 +1,6 @@
+import { useState } from "react";
 import { Navigate, useNavigate, useParams } from "react-router";
+import { ExerciseThumbnail } from "../components/exercises/ExerciseThumbnail";
 import { Button } from "../components/ui/Button";
 import { useExercise } from "../hooks/useExercise";
 import {
@@ -11,6 +13,7 @@ export function ExerciseDetailPage() {
   const navigate = useNavigate();
   const { exerciseId } = useParams();
   const { exerciseWithConfig, isLoading } = useExercise(exerciseId);
+  const [playingUrl, setPlayingUrl] = useState<string>();
 
   if (isLoading) {
     return <p className="text-neutral-700">Cargando...</p>;
@@ -33,20 +36,26 @@ export function ExerciseDetailPage() {
         Volver
       </button>
 
-      {embedUrl ? (
+      {embedUrl && playingUrl === embedUrl ? (
         <iframe
+          allowFullScreen
           className="aspect-video w-full rounded-lg border border-neutral-200"
           src={embedUrl}
           title={exercise.name}
         />
-      ) : null}
-
-      {!embedUrl && exercise.video_thumbnail_url ? (
-        <img
-          alt=""
-          className="aspect-video w-full rounded-lg border border-neutral-200 object-cover"
-          src={exercise.video_thumbnail_url}
+      ) : (
+        <ExerciseThumbnail
+          className="aspect-video w-full rounded-lg border border-neutral-200"
+          image={exercise.image_blob}
+          posterUrl={exercise.video_thumbnail_url}
+          videoUrl={exercise.video_url}
         />
+      )}
+
+      {embedUrl && playingUrl !== embedUrl ? (
+        <Button onClick={() => setPlayingUrl(embedUrl)} variant="secondary">
+          Ver video
+        </Button>
       ) : null}
 
       <header className="grid gap-3">

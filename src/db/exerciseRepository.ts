@@ -18,6 +18,7 @@ export type ExerciseFormInput = {
   full_description: string;
   video_url?: string;
   video_thumbnail_url?: string;
+  image?: Blob | null;
   category: ExerciseCategory;
   type: ExerciseType;
   sets_config?: {
@@ -101,6 +102,7 @@ export async function createExercise(input: ExerciseFormInput) {
     full_description: input.full_description.trim(),
     video_url: input.video_url?.trim() || undefined,
     video_thumbnail_url: input.video_thumbnail_url?.trim() || undefined,
+    image_blob: input.image ?? undefined,
     category: input.category,
     type: input.type,
     sort_order: exercises.length,
@@ -146,24 +148,28 @@ export async function createExercise(input: ExerciseFormInput) {
 export async function updateExercise(exerciseId: string, input: ExerciseFormInput) {
   assertExerciseInput(input);
 
-  const exercise = await getExerciseById(exerciseId);
-
-  if (!exercise) {
-    throw new Error("El ejercicio no existe.");
-  }
-
   await localDb.transaction(
     "rw",
     localDb.exercises,
     localDb.sets_exercise_config,
     localDb.timed_exercise_config,
     async () => {
+      const exercise = await getExerciseById(exerciseId);
+      if (!exercise) {
+        throw new Error("El ejercicio no existe.");
+      }
+
+      const videoUrl = input.video_url?.trim() || undefined;
       await localDb.exercises.update(exerciseId, {
         name: input.name.trim(),
         short_description: input.short_description.trim(),
         full_description: input.full_description.trim(),
-        video_url: input.video_url?.trim() || undefined,
-        video_thumbnail_url: input.video_thumbnail_url?.trim() || undefined,
+        video_url: videoUrl,
+        video_thumbnail_url:
+          input.video_thumbnail_url === undefined && videoUrl === exercise.video_url
+            ? exercise.video_thumbnail_url
+            : input.video_thumbnail_url?.trim() || undefined,
+        image_blob: input.image === undefined ? exercise.image_blob : input.image ?? undefined,
         category: input.category,
         type: input.type,
         updated_at: nowIso()

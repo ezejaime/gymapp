@@ -1,8 +1,8 @@
 import { useNavigate } from "react-router";
 import type { Exercise, SetsExerciseConfig, TimedExerciseConfig } from "../../types";
 import { exerciseTypeLabels } from "../../utils/exerciseLabels";
-import { getYoutubeThumbnailUrl } from "../../utils/video";
 import { Button } from "../ui/Button";
+import { ExerciseThumbnail } from "./ExerciseThumbnail";
 
 type ExerciseRowCardProps = {
   exercise: Exercise;
@@ -45,27 +45,17 @@ export function ExerciseRowCard({
     <article className="grid gap-3 rounded-lg border border-neutral-200 p-3">
       <div className="flex gap-3">
         <button
-          className="h-20 w-24 shrink-0 overflow-hidden rounded-md border border-neutral-200 bg-neutral-100"
+          aria-label={`Ver ejercicio: ${exercise.name}`}
+          className="shrink-0 self-start overflow-hidden rounded-md border border-neutral-200"
           onClick={() => void navigate(`/ejercicios/${exercise.id}`)}
           type="button"
         >
-          {(() => {
-            const thumbSrc =
-              exercise.video_thumbnail_url ??
-              getYoutubeThumbnailUrl(exercise.video_url);
-
-            return thumbSrc ? (
-              <img
-                alt=""
-                className="h-full w-full object-cover"
-                src={thumbSrc}
-              />
-            ) : (
-              <span className="flex h-full items-center justify-center text-2xl text-neutral-300">
-                +
-              </span>
-            );
-          })()}
+          <ExerciseThumbnail
+            className="h-20 w-24"
+            image={exercise.image_blob}
+            posterUrl={exercise.video_thumbnail_url}
+            videoUrl={exercise.video_url}
+          />
         </button>
 
         <div className="min-w-0 flex-1">

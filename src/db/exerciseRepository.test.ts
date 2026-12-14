@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
+import { Blob } from "node:buffer";
 import { createProfile } from "./profileRepository";
 import { createRoutine, deleteRoutine, duplicateRoutine } from "./routineRepository";
 import {
@@ -156,6 +157,35 @@ describe("exerciseRepository", () => {
       { id: second.id, sort_order: 0 },
       { id: first.id, sort_order: 1 }
     ]);
+  });
+
+  it("conserva, reemplaza y quita la imagen al editar un ejercicio", async () => {
+    const { profile, routine } = await createRoutineFixture();
+    const input = {
+      routine_id: routine.id,
+      profile_id: profile.id,
+      name: "Plancha",
+      short_description: "",
+      full_description: "",
+      category: "core",
+      type: "timed",
+      timed_config: { work_seconds: 40, rest_seconds: 20, rounds: 3 }
+    } as const;
+    const image = new Blob(["abc"], { type: "image/png" }) as globalThis.Blob;
+    const updatedImage = new Blob(["abcd"], { type: "image/jpeg" }) as globalThis.Blob;
+    const exercise = await createExercise({ ...input, image });
+
+    await expect(updateExercise(exercise.id, input)).resolves.toMatchObject({
+      image_blob: { type: "image/png", size: 3 }
+    });
+    await expect(updateExercise(exercise.id, { ...input, image: updatedImage }))
+      .resolves.toMatchObject({ image_blob: { type: "image/jpeg", size: 4 } });
+    const duplicate = await duplicateRoutine(routine.id);
+    await expect(getExercisesByRoutine(duplicate.id)).resolves.toMatchObject([
+      { image_blob: { type: "image/jpeg", size: 4 } }
+    ]);
+    const withoutImage = await updateExercise(exercise.id, { ...input, image: null });
+    expect(withoutImage?.image_blob).toBeUndefined();
   });
 
   it("elimina ejercicio y su configuración", async () => {
