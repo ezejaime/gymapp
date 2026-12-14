@@ -364,7 +364,8 @@ type Exercise = {
   short_description: string;
   full_description: string;
   video_url?: string;
-  video_thumbnail_url?: string;
+  video_thumbnail_url?: string; // Póster conservado de datos anteriores.
+  image_blob?: Blob;
   category: ExerciseCategory;
   type: ExerciseType;
   sort_order: number;
@@ -494,7 +495,7 @@ Cada ejercicio debe renderizarse como una row card horizontal.
 
 La row card de ejercicio debe incluir:
 
-- Thumbnail del video a la izquierda
+- Miniatura a la izquierda. Mostrar la imagen del ejercicio si está cargada, el póster o un fotograma del video en su defecto, o un recuadro gris claro con una cámara tachada.
 - Nombre del ejercicio
 - Tipo de ejercicio: Por series o Por tiempo
 - Descripción breve
@@ -511,7 +512,9 @@ Comenzar rutina
 
 ## Detalle de video / ejercicio
 
-Cuando la persona toca el thumbnail del video en una row card de ejercicio, abrir una página o modal.
+Cuando la persona toca la miniatura en una row card de ejercicio, abrir una página o modal.
+
+En el formulario de alta y edición, «Imagen del ejercicio» permite cargar un archivo opcional. Guardar la imagen como Blob local e incluirla en los respaldos JSON. La ficha usa la misma prioridad de miniatura y permite abrir el video con una acción aparte.
 
 La vista debe incluir:
 

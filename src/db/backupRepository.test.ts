@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, it } from "vitest";
-import { File } from "node:buffer";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { Blob, File } from "node:buffer";
 import {
   clearAllData,
   exportAllData,
@@ -8,8 +8,15 @@ import {
 } from "./backupRepository";
 import { localDb } from "./localDb";
 import { setActiveProfile } from "./profileRepository";
-import { createRoutine, getRoutineImageById } from "./routineRepository";
+import {
+  createRoutine,
+  exportRoutineToJson,
+  getRoutineImageById,
+  importRoutineFromJson,
+  parseRoutineImportJson
+} from "./routineRepository";
 import { createProfile } from "./profileRepository";
+import { createExercise, getExerciseById, getExercisesByRoutine } from "./exerciseRepository";
 
 async function clearDb() {
   await localDb.transaction("rw", localDb.tables, async () => {
@@ -19,6 +26,7 @@ async function clearDb() {
 }
 
 afterEach(async () => {
+  vi.unstubAllGlobals();
   await clearDb();
 });
 
@@ -109,6 +117,37 @@ describe("backupRepository", () => {
         workout_timed_logs: []
       })
     ).toBe(true);
+  });
+
+  it("restaura imágenes de ejercicios desde el backup y el JSON de rutina", async () => {
+    // fake-indexeddb clona blobs con structuredClone de Node.
+    vi.stubGlobal("Blob", Blob);
+    const profile = await createProfile({ name: "Eze" });
+    const routine = await createRoutine(profile.id, { title: "Fuerza", description: "" });
+    const exercise = await createExercise({
+      routine_id: routine.id,
+      profile_id: profile.id,
+      name: "Press banca",
+      short_description: "",
+      full_description: "",
+      category: "strength",
+      type: "sets",
+      sets_config: { sets: 3, reps: 10, base_weight: 50 },
+      image: new File(["imagen"], "ejercicio.png", { type: "image/png" }) as unknown as globalThis.File
+    });
+
+    const backup = JSON.parse(JSON.stringify(await exportAllData()));
+    expect(backup.exercises[0].image.blob_base64).toBe(btoa("imagen"));
+    const routineJson = JSON.stringify(await exportRoutineToJson(routine.id));
+    const image = { type: "image/png", size: 6 };
+
+    await importAllDataReplacingCurrentData(backup);
+    await expect(getExerciseById(exercise.id)).resolves.toMatchObject({ image_blob: image });
+
+    for (const json of [routineJson, JSON.stringify(backup)]) {
+      const imported = await importRoutineFromJson(profile.id, parseRoutineImportJson(json));
+      await expect(getExercisesByRoutine(imported.id)).resolves.toMatchObject([{ image_blob: image }]);
+    }
   });
 
   it("limpia todas las tablas y el perfil activo", async () => {

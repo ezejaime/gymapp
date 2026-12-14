@@ -3,9 +3,25 @@ export function getYoutubeVideoId(url?: string): string | undefined {
 
   try {
     const parsedUrl = new URL(url);
-    return parsedUrl.hostname.includes("youtu.be")
-      ? parsedUrl.pathname.slice(1)
-      : parsedUrl.searchParams.get("v") ?? undefined;
+    if (parsedUrl.protocol !== "https:" && parsedUrl.protocol !== "http:") {
+      return undefined;
+    }
+
+    const [page, id] = parsedUrl.pathname.slice(1).split("/");
+    const host = parsedUrl.hostname;
+    let videoId: string | null | undefined;
+
+    if (host === "youtu.be" || host === "www.youtu.be") {
+      videoId = page;
+    } else if (host === "youtube.com" || host.endsWith(".youtube.com")) {
+      videoId = ["embed", "shorts", "live", "v"].includes(page)
+        ? id
+        : parsedUrl.searchParams.get("v");
+    } else if (host === "www.youtube-nocookie.com" && page === "embed") {
+      videoId = id;
+    }
+
+    return videoId && /^[\w-]+$/.test(videoId) ? videoId : undefined;
   } catch {
     return undefined;
   }

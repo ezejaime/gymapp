@@ -7,13 +7,15 @@ export type BackupRoutineImage = Omit<RoutineImage, "blob"> & {
   blob_base64: string;
 };
 
+export type BackupExerciseImage = Pick<BackupRoutineImage, "mime_type" | "blob_base64">;
+
 export type BackupData = {
   schema_version: 1;
   exported_at: string;
   profiles: Profile[];
   routines: Routine[];
   routine_images: BackupRoutineImage[];
-  exercises: Exercise[];
+  exercises: (Omit<Exercise, "image_blob"> & { image?: BackupExerciseImage })[];
   sets_exercise_config: SetsExerciseConfig[];
   timed_exercise_config: TimedExerciseConfig[];
   workout_sessions: WorkoutSession[];

@@ -1,4 +1,4 @@
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useRef, useState } from "react";
 import type {
   Exercise,
   ExerciseCategory,
@@ -11,13 +11,14 @@ import { Button } from "../ui/Button";
 import { Input } from "../ui/Input";
 import { Select } from "../ui/Select";
 import { Textarea } from "../ui/Textarea";
+import { ExerciseThumbnail } from "./ExerciseThumbnail";
 
 export type ExerciseFormValues = {
   name: string;
   short_description: string;
   full_description: string;
   video_url?: string;
-  video_thumbnail_url?: string;
+  image?: Blob | null;
   category: ExerciseCategory;
   type: ExerciseType;
   sets_config?: {
@@ -61,9 +62,9 @@ export function ExerciseForm({
     initialExercise?.full_description ?? ""
   );
   const [videoUrl, setVideoUrl] = useState(initialExercise?.video_url ?? "");
-  const [videoThumbnailUrl, setVideoThumbnailUrl] = useState(
-    initialExercise?.video_thumbnail_url ?? ""
-  );
+  const [image, setImage] = useState<File | null>();
+  const imageInput = useRef<HTMLInputElement>(null);
+  const previewImage = image === undefined ? initialExercise?.image_blob : image;
   const [category, setCategory] = useState<ExerciseCategory>(
     initialExercise?.category ?? "warmup"
   );
@@ -100,7 +101,7 @@ export function ExerciseForm({
         short_description: shortDescription,
         full_description: fullDescription,
         video_url: videoUrl,
-        video_thumbnail_url: videoThumbnailUrl,
+        image,
         category,
         type,
         sets_config:
@@ -163,13 +164,31 @@ export function ExerciseForm({
       />
 
       <Input
-        label="Thumbnail del video"
-        name="videoThumbnailUrl"
-        onChange={(event) => setVideoThumbnailUrl(event.target.value)}
-        placeholder="https://..."
-        type="url"
-        value={videoThumbnailUrl}
+        accept="image/*"
+        label="Imagen del ejercicio"
+        name="exerciseImage"
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          if (file) setImage(file);
+        }}
+        ref={imageInput}
+        type="file"
       />
+      {previewImage ? (
+        <div className="flex items-center gap-3">
+          <ExerciseThumbnail className="h-20 w-24 rounded-md" image={previewImage} />
+          <Button
+            onClick={() => {
+              setImage(null);
+              if (imageInput.current) imageInput.current.value = "";
+            }}
+            type="button"
+            variant="secondary"
+          >
+            Quitar imagen
+          </Button>
+        </div>
+      ) : null}
 
       <Select
         label="Categoría"

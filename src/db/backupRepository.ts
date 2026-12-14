@@ -2,6 +2,13 @@ import { localDb } from "./localDb";
 import { clearActiveProfile } from "./profileRepository";
 import type { BackupData } from "../types";
 import type { RoutineImage } from "../types/routine";
+import {
+  blobToBase64,
+  base64ToBlob,
+  deserializeExerciseImage,
+  isBackupExerciseImage,
+  serializeExerciseImage
+} from "../utils/backupImages";
 
 export const BACKUP_SCHEMA_VERSION = 1;
 
@@ -21,45 +28,6 @@ type BackupTableKey = (typeof BACKUP_TABLE_KEYS)[number];
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-async function blobToBase64(blob: Blob) {
-  if (typeof blob.arrayBuffer === "function") {
-    const bytes = new Uint8Array(await blob.arrayBuffer());
-    let binary = "";
-
-    for (const byte of bytes) {
-      binary += String.fromCharCode(byte);
-    }
-
-    return btoa(binary);
-  }
-
-  return new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-
-    reader.onload = () => {
-      if (typeof reader.result !== "string") {
-        reject(new Error("No se pudo leer la imagen del backup."));
-        return;
-      }
-
-      resolve(reader.result.split(",")[1] ?? "");
-    };
-    reader.onerror = () => reject(new Error("No se pudo leer la imagen del backup."));
-    reader.readAsDataURL(blob);
-  });
-}
-
-function base64ToBlob(base64: string, mimeType: string) {
-  const binary = atob(base64);
-  const bytes = new Uint8Array(binary.length);
-
-  for (let index = 0; index < binary.length; index += 1) {
-    bytes[index] = binary.charCodeAt(index);
-  }
-
-  return new Blob([bytes], { type: mimeType });
 }
 
 async function serializeRoutineImages(
@@ -99,6 +67,7 @@ function hasValidRoutineImages(value: unknown): value is BackupData["routine_ima
 
 export async function exportAllData(): Promise<BackupData> {
   const routineImages = await localDb.routine_images.toArray();
+  const exercises = await localDb.exercises.toArray();
 
   return {
     schema_version: BACKUP_SCHEMA_VERSION,
@@ -106,7 +75,11 @@ export async function exportAllData(): Promise<BackupData> {
     profiles: await localDb.profiles.toArray(),
     routines: await localDb.routines.toArray(),
     routine_images: await serializeRoutineImages(routineImages),
-    exercises: await localDb.exercises.toArray(),
+    exercises: await Promise.all(
+      exercises.map(async ({ image_blob, ...exercise }) =>
+        image_blob ? { ...exercise, image: await serializeExerciseImage(image_blob) } : exercise
+      )
+    ),
     sets_exercise_config: await localDb.sets_exercise_config.toArray(),
     timed_exercise_config: await localDb.timed_exercise_config.toArray(),
     workout_sessions: await localDb.workout_sessions.toArray(),
@@ -133,6 +106,13 @@ export function validateImportedData(data: unknown): data is BackupData {
       return hasValidRoutineImages(data[key]);
     }
 
+    if (key === "exercises") {
+      return Array.isArray(data.exercises) && data.exercises.every(
+        (exercise) => isRecord(exercise) &&
+          (exercise.image === undefined || isBackupExerciseImage(exercise.image))
+      );
+    }
+
     return Array.isArray(data[key]);
   });
 }
@@ -143,6 +123,10 @@ export async function importAllDataReplacingCurrentData(data: BackupData) {
   }
 
   const routineImages = deserializeRoutineImages(data.routine_images);
+  const exercises = data.exercises.map(({ image, ...exercise }) => ({
+    ...exercise,
+    image_blob: deserializeExerciseImage(image)
+  }));
 
   await localDb.transaction("rw", localDb.tables, async () => {
     await Promise.all(localDb.tables.map((table) => table.clear()));
@@ -151,7 +135,7 @@ export async function importAllDataReplacingCurrentData(data: BackupData) {
       data.profiles.length ? localDb.profiles.bulkAdd(data.profiles) : undefined,
       data.routines.length ? localDb.routines.bulkAdd(data.routines) : undefined,
       routineImages.length ? localDb.routine_images.bulkAdd(routineImages) : undefined,
-      data.exercises.length ? localDb.exercises.bulkAdd(data.exercises) : undefined,
+      exercises.length ? localDb.exercises.bulkAdd(exercises) : undefined,
       data.sets_exercise_config.length
         ? localDb.sets_exercise_config.bulkAdd(data.sets_exercise_config)
         : undefined,
